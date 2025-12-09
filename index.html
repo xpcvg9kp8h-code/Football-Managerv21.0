@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#0f172a">
+    <title>FM LEGEND v20 FIXED</title>
+    <link href="https://fonts.googleapis.com/css2?family=Teko:wght@400;600&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        /* --- THEME: CHAMPIONS NIGHT --- */
+        :root {
+            --bg: #0f172a; 
+            --primary: #3b82f6; --primary-dark: #1d4ed8;
+            --accent: #ef4444; --success: #10b981; --warning: #f59e0b; --gold: #ffd700;
+            --euro-blue: #1e40af;
+            --text: #f8fafc; --text-muted: #94a3b8;
+            --glass: rgba(30, 41, 59, 0.95);
+            --pitch-grass: #15803d; --pitch-light: #16a34a; --pitch-line: rgba(255,255,255,0.5);
+            --font-head: 'Teko', sans-serif; --font-body: 'Inter', sans-serif;
+            --safe-bottom: env(safe-area-inset-bottom);
+        }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; outline: none; user-select: none; }
+        
+        body { 
+            margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-body); height: 100vh; height: 100dvh; /* Dynamic Height Fix */
+            display: flex; flex-direction: column; overflow: hidden; 
+            background-image: radial-gradient(circle at top, #1e293b, #000);
+        }
+
+        /* HEADER */
+        header { 
+            height: 60px; display: flex; justify-content: space-between; align-items: center; padding: 0 15px; 
+            background: rgba(15, 23, 42, 0.98); border-bottom: 1px solid rgba(255,255,255,0.1); z-index: 50;
+            padding-top: env(safe-area-inset-top);
+            flex-shrink: 0;
+        }
+        .brand { font-family: var(--font-head); font-size: 1.8rem; letter-spacing: 1px; color: #fff; }
+        .brand span { color: var(--primary); }
+        .res-pill { font-size: 0.8rem; background: rgba(255,255,255,0.1); padding: 5px 12px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.1); display: flex; align-items: center; gap: 6px; font-weight: 600; }
+
+        /* MAIN */
+        main { flex: 1; overflow-y: auto; padding: 15px; padding-bottom: calc(90px + var(--safe-bottom)); scroll-behavior: smooth; -webkit-overflow-scrolling: touch; }
+        .page { display: none; animation: fadeIn 0.4s ease-out; }
+        .page.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* CARDS */
+        .card { 
+            background: var(--glass); backdrop-filter: blur(12px); border-radius: 16px; padding: 15px; margin-bottom: 15px; 
+            border: 1px solid rgba(255,255,255,0.08); box-shadow: 0 4px 20px rgba(0,0,0,0.4); position: relative; overflow: hidden;
+        }
+        .card-header { font-family: var(--font-head); font-size: 1.4rem; margin-bottom: 12px; display: flex; justify-content: space-between; color: var(--text-muted); text-transform: uppercase; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 8px; align-items: center; }
+
+        /* LISTS & PLAYERS */
+        .player-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
+        .player-info { display: flex; flex-direction: column; gap: 2px; }
+        .p-name { font-weight: 700; font-size: 0.95rem; display: flex; align-items: center; gap: 5px; }
+        .p-meta { font-size: 0.75rem; color: var(--text-muted); display: flex; gap: 10px; align-items: center; }
+        .stat-badge { background: #334155; padding: 1px 6px; border-radius: 4px; font-size: 0.7rem; color: #cbd5e1; }
+        .cond-bar { width: 50px; height: 5px; background: #333; border-radius: 3px; margin-top: 5px; overflow: hidden; }
+        .cond-fill { height: 100%; transition: width 0.3s; }
+
+        /* --- 2D MATCH ENGINE --- */
+        .pitch-container {
+            width: 100%; 
+            height: 45vh; /* Slightly reduced for better fit */
+            background: linear-gradient(180deg, var(--pitch-grass) 0%, var(--pitch-light) 50%, var(--pitch-grass) 100%);
+            border: 3px solid rgba(255,255,255,0.8); border-radius: 8px; position: relative; margin-bottom: 10px; overflow: hidden;
+            box-shadow: inset 0 0 50px rgba(0,0,0,0.6); perspective: 1000px;
+        }
+        
+        .p-line-center { position: absolute; top: 50%; width: 100%; height: 2px; background: var(--pitch-line); }
+        .p-circle { position: absolute; top: 50%; left: 50%; width: 70px; height: 70px; border: 2px solid var(--pitch-line); border-radius: 50%; transform: translate(-50%, -50%); }
+        .p-box-top { position: absolute; top: 0; left: 50%; width: 60%; height: 50px; border: 2px solid var(--pitch-line); border-top: none; transform: translateX(-50%); }
+        .p-box-bottom { position: absolute; bottom: 0; left: 50%; width: 60%; height: 50px; border: 2px solid var(--pitch-line); border-bottom: none; transform: translateX(-50%); }
+        
+        .ball-wrapper {
+            position: absolute; width: 20px; height: 20px; 
+            transition: all 0.15s linear; 
+            z-index: 20; transform: translate(-50%, -50%);
+            display: flex; flex-direction: column; align-items: center;
+        }
+        .ball {
+            width: 12px; height: 12px; background: #fff; border-radius: 50%; 
+            box-shadow: 0 0 10px rgba(255,255,255,0.9); border:1px solid #ddd;
+        }
+        .ball-owner {
+            font-size: 0.6rem; color: var(--gold); background: rgba(0,0,0,0.7); 
+            padding: 2px 6px; border-radius: 4px; margin-top: 4px; white-space: nowrap; font-weight: bold;
+            opacity: 0.9;
+        }
+
+        .arrow-overlay { position: absolute; width: 100%; height: 100%; top: 0; left: 0; pointer-events: none; opacity: 0.3; }
+        .arrow-left { position: absolute; left: 10%; bottom: 10%; height: 40%; width: 20px; background: linear-gradient(to top, transparent, var(--gold)); display:none; clip-path: polygon(40% 0, 40% 80%, 0 80%, 50% 100%, 100% 80%, 60% 80%, 60% 0);}
+        .arrow-right { position: absolute; right: 10%; bottom: 10%; height: 40%; width: 20px; background: linear-gradient(to top, transparent, var(--gold)); display:none; clip-path: polygon(40% 0, 40% 80%, 0 80%, 50% 100%, 100% 80%, 60% 80%, 60% 0);}
+        .arrow-center { position: absolute; left: 50%; bottom: 10%; height: 40%; width: 20px; background: linear-gradient(to top, transparent, var(--gold)); display:none; transform: translateX(-50%); clip-path: polygon(40% 0, 40% 80%, 0 80%, 50% 100%, 100% 80%, 60% 80%, 60% 0);}
+
+        .overlay-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; 
+            display: none; flex-direction: column; justify-content: center; align-items: center;
+            z-index: 100; backdrop-filter: blur(5px); background: rgba(0,0,0,0.85);
+        }
+        #goalOverlay { background: linear-gradient(135deg, rgba(0,0,0,0.9), rgba(21,128,61,0.8)); }
+        
+        .goal-text { font-family: var(--font-head); font-size: 5rem; color: var(--gold); text-shadow: 0 0 30px var(--gold); animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); margin: 0; line-height: 1; }
+        .goal-scorer { font-size: 1.5rem; color: #fff; margin-top: 10px; font-weight: bold; text-transform: uppercase; animation: slideUp 0.5s ease 0.2s backwards; }
+        .var-box { border: 2px solid #fff; padding: 10px 30px; border-radius: 8px; text-align: center; }
+        .var-title { font-size: 1.5rem; letter-spacing: 5px; font-weight: bold; margin-bottom: 10px; }
+        .var-status { font-size: 1rem; color: var(--warning); animation: blink 1s infinite; }
+        
+        @keyframes popIn { 0% { transform: scale(0); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+        @keyframes slideUp { 0% { transform: translateY(20px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
+        @keyframes blink { 50% { opacity: 0.5; } }
+
+        .score-board { display: flex; justify-content: space-between; align-items: center; padding: 10px; background: #1e293b; border-radius: 12px; margin-bottom: 10px; border: 1px solid rgba(255,255,255,0.1); }
+        .score-num { font-size: 2rem; font-family: var(--font-head); line-height: 1; color: #fff; text-shadow: 0 0 10px var(--primary); }
+        .match-time { font-family: monospace; color: var(--success); font-size: 1.1rem; font-weight: bold; background: #0f172a; padding: 5px 10px; border-radius: 5px; border: 1px solid #333; }
+
+        .live-feed { height: 80px; overflow-y: auto; font-size: 0.8rem; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 10px; display: flex; flex-direction: column-reverse; }
+        .feed-item { padding: 4px 0; color: #cbd5e1; border-bottom: 1px solid rgba(255,255,255,0.02); }
+        .feed-goal { color: var(--gold); font-weight: bold; border-left: 3px solid var(--gold); padding-left: 8px;}
+
+        .tactic-title { font-size: 0.7rem; color: var(--text-muted); margin-bottom: 5px; text-transform: uppercase; letter-spacing: 1px; font-weight: bold; }
+        .control-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; margin-bottom: 10px; }
+        .btn-ctrl { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #94a3b8; padding: 12px; border-radius: 8px; cursor: pointer; font-size: 0.75rem; font-weight: bold; transition: 0.2s; display:flex; align-items: center; justify-content: center; }
+        .btn-ctrl.active { background: var(--primary); color: #fff; border-color: var(--primary); box-shadow: 0 0 10px rgba(59,130,246,0.4); }
+
+        .btn { width: 100%; padding: 14px; border: none; border-radius: 12px; font-weight: 700; cursor: pointer; font-family: var(--font-body); text-transform: uppercase; font-size: 0.9rem; transition: 0.2s; color: #fff; }
+        .btn:active { transform: scale(0.97); }
+        .btn-primary { background: linear-gradient(135deg, var(--primary), var(--primary-dark)); box-shadow: 0 4px 15px rgba(59, 130, 246, 0.4); }
+        .btn-success { background: linear-gradient(135deg, var(--success), #059669); color: #fff; }
+        .btn-euro { background: linear-gradient(135deg, #1e3a8a, #4338ca); border: 1px solid rgba(255,255,255,0.2); box-shadow: 0 0 15px rgba(30, 58, 138, 0.5); }
+        .btn-danger { background: var(--accent); padding: 4px 10px; width: auto; font-size: 0.7rem;}
+        .btn-outline { background: transparent; border: 1px solid var(--text-muted); color: var(--text-muted); }
+        .btn-sm { padding: 6px 12px; width: auto; font-size: 0.7rem; }
+        
+        /* --- FLOATING ACTION BUTTON (FIXED) --- */
+        #endMatchBtn {
+            position: fixed; 
+            bottom: 30px; 
+            left: 50%; 
+            transform: translateX(-50%); 
+            width: 90%; 
+            z-index: 9999; 
+            box-shadow: 0 0 20px rgba(0,0,0,0.8);
+            border: 2px solid rgba(255,255,255,0.2);
+            animation: pulseBtn 2s infinite;
+        }
+        @keyframes pulseBtn { 0% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7); } 70% { box-shadow: 0 0 0 10px rgba(59, 130, 246, 0); } 100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0); } }
+
+        /* NAV */
+        nav { 
+            position: fixed; bottom: 0; left: 0; width: 100%; height: calc(65px + var(--safe-bottom)); 
+            background: rgba(15, 23, 42, 0.98); display: flex; justify-content: space-around; 
+            border-top: 1px solid rgba(255,255,255,0.1); z-index: 100; 
+            padding-bottom: var(--safe-bottom); backdrop-filter: blur(10px); 
+        }
+        .nav-item { background: none; border: none; color: #64748b; font-size: 0.7rem; display: flex; flex-direction: column; align-items: center; gap: 5px; padding-top: 10px; transition: 0.2s; width: 20%; }
+        .nav-item.active { color: var(--primary); transform: translateY(-2px); }
+        .nav-icon { font-size: 1.4rem; }
+
+        /* MODAL */
+        .modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); z-index: 2000; display: none; align-items: center; justify-content: center; backdrop-filter: blur(5px); }
+        .modal-content { background: #111827; padding: 20px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.1); width: 95%; max-width: 500px; max-height: 100dvh; overflow-y: auto; display: flex; flex-direction: column; }
+        
+        .table-responsive { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        table { white-space: nowrap; }
+    </style>
+</head>
+<body>
+
+    <div id="startScreen" class="modal" style="display:flex;">
+        <div class="modal-content" style="height:auto; text-align:center; background: linear-gradient(to bottom, #0f172a, #000);">
+            <h1 class="brand" style="font-size:3.5rem; margin:0;">FM <span>LEGEND</span></h1>
+            <p style="color:var(--text-muted); letter-spacing:3px; margin-bottom:30px;">v20.0 FIXED</p>
+            
+            <div id="loadArea" style="display:none; margin-bottom:20px;">
+                <button class="btn btn-success" onclick="loadGame()">KAYITLI KARİYERE DEVAM ET</button>
+            </div>
+
+            <div id="newGameArea">
+                <h3 style="color:#fff; border-bottom:1px solid #333; padding-bottom:10px;">TAKIM SEÇ</h3>
+                <div id="teamSelectBox" style="text-align:left; max-height:250px; overflow-y:auto; margin-bottom:20px;"></div>
+            </div>
+            <button onclick="resetData()" style="background:none; border:none; color:var(--accent); text-decoration:underline; margin-top:15px; cursor:pointer;">Verileri Sıfırla</button>
+        </div>
+    </div>
+
+    <div id="matchModal" class="modal" style="display:none; align-items:start; padding-top:0;">
+        <div class="modal-content" style="height:100dvh; width:100%; border-radius:0; padding:10px; justify-content: flex-start; padding-bottom: 100px;">
+            
+            <div id="goalOverlay" class="overlay-screen">
+                <h1 class="goal-text">GOOOOL!</h1>
+                <div id="goalScorerName" class="goal-scorer">ICARDI</div>
+            </div>
+
+            <div id="varOverlay" class="overlay-screen">
+                <div class="var-box">
+                    <div style="font-size:3rem; margin-bottom:10px;">📺</div>
+                    <div class="var-title">VAR KONTROLÜ</div>
+                    <div id="varStatusText" class="var-status">POZİSYON İNCELENİYOR...</div>
+                </div>
+            </div>
+
+            <div style="text-align:center; margin-bottom:5px; margin-top:10px; font-size:0.8rem; color:var(--gold); letter-spacing:1px;" id="matchTypeDisplay">LİG MAÇI</div>
+            
+            <div class="score-board">
+                <div style="text-align:center; flex:1;">
+                    <div id="mHomeName" style="font-weight:bold; font-size:0.9rem;">EV</div>
+                    <div class="score-num" id="sH">0</div>
+                </div>
+                <div class="match-time" id="mTime">00'</div>
+                <div style="text-align:center; flex:1;">
+                    <div id="mAwayName" style="font-weight:bold; font-size:0.9rem;">DEP</div>
+                    <div class="score-num" id="sA">0</div>
+                </div>
+            </div>
+
+            <div class="pitch-container">
+                <div class="p-line-center"></div>
+                <div class="p-circle"></div>
+                <div class="p-box-top"></div>
+                <div class="p-box-bottom"></div>
+
+                <div id="arrowL" class="arrow-overlay arrow-left"></div>
+                <div id="arrowC" class="arrow-overlay arrow-center"></div>
+                <div id="arrowR" class="arrow-overlay arrow-right"></div>
+
+                <div id="ballWrapper" class="ball-wrapper" style="top:50%; left:50%;">
+                    <div class="ball"></div>
+                    <div id="ballOwner" class="ball-owner">Başlama Vuruşu</div>
+                </div>
+            </div>
+
+            <div style="background:rgba(255,255,255,0.05); padding:8px; border-radius:8px; margin-bottom:5px;">
+                <div class="tactic-title">HÜCUM YÖNÜ</div>
+                <div class="control-grid">
+                    <div id="atkLeft" class="btn-ctrl" onclick="setAttackSide('left')">⬅️ SOL</div>
+                    <div id="atkCenter" class="btn-ctrl active" onclick="setAttackSide('center')">⬆️ ORTA</div>
+                    <div id="atkRight" class="btn-ctrl" onclick="setAttackSide('right')">SAĞ ➡️</div>
+                </div>
+            </div>
+
+            <div id="matchFeed" class="live-feed"></div>
+
+            <div style="margin-top:5px; border-top:1px solid rgba(255,255,255,0.1); padding-top:5px;">
+                <h4 style="margin:0 0 5px 0; color:var(--primary); font-size:0.8rem;">YEDEKLER</h4>
+                <div id="benchList" style="display:flex; gap:8px; overflow-x:auto; padding-bottom:5px; -webkit-overflow-scrolling: touch;"></div>
+            </div>
+
+            <button id="endMatchBtn" class="btn btn-primary" style="display:none;" onclick="finishMatch()">MAÇI BİTİR</button>
+        </div>
+    </div>
+
+    <header>
+        <div class="brand" style="font-size:1.4rem;">FM<span>20</span></div>
+        <div style="display:flex; gap:8px;">
+            <div class="res-pill" id="gameWeekBadge">Hafta <span id="weekDisp">1</span></div>
+            <div class="res-pill" style="color:var(--success)">$<span id="moneyDisp">0</span>M</div>
+        </div>
+    </header>
+
+    <main>
+        <div id="home" class="page active">
+            <div class="card" style="border-left:4px solid var(--warning);">
+                <div class="card-header">📢 HABERLER</div>
+                <div id="newsFeed" style="max-height:100px; overflow-y:auto; font-size:0.8rem; line-height:1.4;"></div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">FİKSTÜR</div>
+                <div style="text-align:center; padding:15px 0;">
+                    <div id="matchTypeBadge" style="display:inline-block; padding:3px 8px; border-radius:4px; font-size:0.7rem; background:#333; margin-bottom:5px;">SÜPER LİG</div>
+                    <div style="font-size:2rem; font-weight:800; margin-bottom:5px;" id="nmOpp">RAKİP</div>
+                    <div style="color:var(--text-muted); font-size:0.9rem; margin-bottom:15px;">
+                        🏟️ <span id="nmStad">Stadyum</span> | 🎟️ Gelir: <span style="color:var(--success)">~<span id="estTicket">0</span>M$</span>
+                    </div>
+                    <button id="startMatchBtn" class="btn btn-primary" onclick="startMatch()">MAÇA ÇIK</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">📊 LİG ÖZETİ</div>
+                <div class="table-responsive">
+                    <table style="width:100%; border-collapse:collapse; font-size:0.8rem; text-align:center;">
+                        <thead style="color:#64748b; border-bottom:1px solid rgba(255,255,255,0.1);"><tr><th>#</th><th style="text-align:left;">TAKIM</th><th>P</th><th>AV</th></tr></thead>
+                        <tbody id="miniLeagueTable"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div id="europe" class="page">
+            <div class="card" style="background: linear-gradient(135deg, rgba(30,58,138,0.4), rgba(15,23,42,0.9)); border:1px solid var(--euro-blue);">
+                <div class="card-header" style="color:var(--text);">🇪🇺 ŞAMPİYONLAR KUPASI</div>
+                <div id="euroStatus" style="text-align:center; padding:20px; font-size:0.9rem;">
+                    Kura çekimi bekleniyor...
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-header">GRUP PUAN DURUMU</div>
+                <div class="table-responsive">
+                    <table style="width:100%; border-collapse:collapse; font-size:0.85rem; text-align:center;">
+                        <thead style="background:rgba(255,255,255,0.05);"><tr><th style="text-align:left; padding:8px;">TAKIM</th><th>O</th><th>P</th></tr></thead>
+                        <tbody id="euroTable"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div id="squad" class="page">
+            <div class="card">
+                <div class="card-header">
+                    DİZİLİŞ & OYUNCULAR
+                    <div class="formation-grid" style="width:180px; margin:0;">
+                        <div class="btn-ctrl active" id="f442" onclick="setFormation('4-4-2')">4-4-2</div>
+                        <div class="btn-ctrl" id="f433" onclick="setFormation('4-3-3')">4-3-3</div>
+                        <div class="btn-ctrl" id="f352" onclick="setFormation('3-5-2')">3-5-2</div>
+                    </div>
+                </div>
+                <div id="squadList"></div>
+            </div>
+        </div>
+
+        <div id="club" class="page">
+             <div class="card">
+                <div class="card-header">TRANSFER PAZARI</div>
+                <div id="marketList"></div>
+                <button class="btn btn-outline" style="margin-top:10px;" onclick="refreshMarket()">Yeni Gözlem ($0.5M)</button>
+            </div>
+
+            <div class="card">
+                <div class="card-header">TESİSLER</div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                    <div style="background:rgba(255,255,255,0.05); padding:15px; border-radius:12px; text-align:center;">
+                        <div style="font-size:1.5rem;">🏟️</div>
+                        <div style="font-weight:bold; font-size:0.8rem; margin:5px 0;">STADYUM</div>
+                        <div style="color:var(--gold); font-size:0.9rem;">Seviye <span id="lvlStad">1</span></div>
+                        <button class="btn btn-sm btn-success" style="margin-top:5px;" onclick="upgradeFac('stadium')">Yükselt ($<span id="costStad">10</span>M)</button>
+                    </div>
+                    <div style="background:rgba(255,255,255,0.05); padding:15px; border-radius:12px; text-align:center;">
+                        <div style="font-size:1.5rem;">🏋️</div>
+                        <div style="font-weight:bold; font-size:0.8rem; margin:5px 0;">ANTRENMAN</div>
+                        <div style="color:var(--gold); font-size:0.9rem;">Seviye <span id="lvlTrain">1</span></div>
+                        <button class="btn btn-sm btn-success" style="margin-top:5px;" onclick="upgradeFac('training')">Yükselt ($<span id="costTrain">5</span>M)</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="league" class="page">
+            <div class="card">
+                <div class="card-header">PUAN DURUMU</div>
+                <div class="table-responsive">
+                    <table style="width:100%; font-size:0.85rem; border-collapse:collapse;">
+                        <thead style="background:rgba(255,255,255,0.05); color:var(--primary);">
+                            <tr><th style="padding:10px;">#</th><th style="text-align:left;">TAKIM</th><th>O</th><th>A</th><th>P</th></tr>
+                        </thead>
+                        <tbody id="fullTable"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <nav>
+        <button class="nav-item active" onclick="nav('home')"><span class="nav-icon">🏠</span>Ofis</button>
+        <button class="nav-item" onclick="nav('squad')"><span class="nav-icon">👕</span>Kadro</button>
+        <button class="nav-item" onclick="nav('club')"><span class="nav-icon">💼</span>Kulüp</button>
+        <button class="nav-item" onclick="nav('league')"><span class="nav-icon">🏆</span>Lig</button>
+        <button class="nav-item" onclick="nav('europe')"><span class="nav-icon" style="color:#60a5fa;">🌍</span>Avrupa</button>
+    </nav>
+
+<script>
+    /* --- DATABASE --- */
+    const TEAMS_DB = [
+        {id:0, n:"GALATASARAY", p:93, c:"#f59e0b", s:["Muslera|GK|37|89","Davinson|DEF|27|88","Abdülkerim|DEF|29|86","Torreira|MID|28|89","G.Sara|MID|24|88","Barış A.|FWD|23|87","Yunus A.|FWD|23|85","Osimhen|FWD|25|95","Icardi|FWD|31|91","Mertens|MID|36|85","Jakobs|DEF|24|83"]},
+        {id:1, n:"FENERBAHÇE", p:92, c:"#0ea5e9", s:["Livakovic|GK|29|88","Osayi|DEF|26|85","Djiku|DEF|29|86","Soyuncu|DEF|27|85","Fred|MID|31|89","Amrabat|MID|27|87","Szymanski|MID|25|86","Tadic|MID|35|90","Maximin|FWD|27|88","En-Nesyri|FWD|27|87","Dzeko|FWD|38|89"]},
+        {id:2, n:"BEŞİKTAŞ", p:89, c:"#fff", s:["Mert|GK|34|86","Svensson|DEF|31|82","Paulista|DEF|33|85","Uduokhai|DEF|26|83","Gedson|MID|25|89","Musrati|MID|27|84","Rafa|MID|30|91","Rashica|FWD|27|84","Semih|FWD|18|86","Immobile|FWD|34|90","Joao Mario|MID|31|83"]},
+        {id:3, n:"TRABZONSPOR", p:84, c:"#a855f7", s:["Uğurcan|GK|28|90","Savic|DEF|33|85","Denswil|DEF|30|82","Mendy|MID|24|84","Visca|MID|34|86","Banza|FWD|27|84","Cham|MID|23|81","Okay|MID|29|80","Dragus|FWD|24|81","Malheiro|DEF|23|80","Eren|DEF|23|79"]},
+        {id:4, n:"BAŞAKŞEHİR", p:80, c:"#f97316", s:[]}, {id:5, n:"SAMSUNSPOR", p:79, c:"#ef4444", s:[]},
+        {id:6, n:"KASIMPAŞA", p:77, c:"#3b82f6", s:[]}, {id:7, n:"GÖZTEPE", p:77, c:"#eab308", s:[]},
+        {id:8, n:"SİVASSPOR", p:76, c:"#ef4444", s:[]}, {id:9, n:"RİZESPOR", p:75, c:"#10b981", s:[]},
+        {id:10,n:"KONYASPOR", p:74, c:"#10b981", s:[]}, {id:11,n:"ANTALYASPOR", p:74, c:"#ef4444", s:[]}
+    ];
+
+    const EURO_TEAMS = [
+        {id:100, n:"REAL MADRID", p:99}, {id:101, n:"MAN CITY", p:98}, {id:102, n:"LIVERPOOL", p:96},
+        {id:103, n:"BAYERN", p:96}, {id:104, n:"ARSENAL", p:95}, {id:105, n:"INTER", p:94},
+        {id:106, n:"PSG", p:93}, {id:107, n:"BARCELONA", p:94}, {id:108, n:"LEVERKUSEN", p:92},
+        {id:109, n:"MILAN", p:90}, {id:110, n:"DORTMUND", p:89}, {id:111, n:"ATLETICO", p:90}
+    ];
+
+    /* --- GAME STATE --- */
+    let g = { 
+        week: 1, money: 20, myId: null, players: [], league: [], fixtures: [], market: [], 
+        facilities: { stad: 1, train: 1 }, news: [], formation: '4-4-2', 
+        cup: { active:false, group:[], fixtures:[], round:'group' },
+        tactic: { side:'center' } 
+    };
+    
+    // 2D Match Engine Vars
+    let matchInt = null;
+    let ms = { 
+        min:0, sH:0, sA:0, 
+        ballX:50, ballY:50,
+        isHome:true, isCup:false,
+        possession: 'home',
+        myTeam:[], oppPow:0, oppName:"", 
+        momentum:0 
+    };
+
+    /* --- INITIALIZATION --- */
+    window.onload = () => {
+        if(localStorage.getItem('fmLegend20Fixed')) {
+            document.getElementById('loadArea').style.display='block';
+        }
+        let h=""; 
+        TEAMS_DB.forEach(t=> h+=`<div class="card" onclick="selectTeam(${t.id})" style="border-left:5px solid ${t.c}; cursor:pointer; display:flex; justify-content:space-between; align-items:center;"><b>${t.n}</b> <span style="font-size:0.8rem; background:#333; padding:2px 8px; border-radius:4px;">${t.p} Güç</span></div>`);
+        document.getElementById('teamSelectBox').innerHTML=h;
+    }
+
+    function selectTeam(id) {
+        g.myId = id;
+        initGame();
+    }
+
+    function initGame() {
+        g.week=1; g.facilities={stad:1, train:1}; g.news=[]; g.money = TEAMS_DB[g.myId].p > 85 ? 40 : 20;
+        g.league = TEAMS_DB.map(t => ({id:t.id, n:t.n, p:0, av:0, played:0, gf:0, ga:0, power: t.p}));
+        
+        if(TEAMS_DB[g.myId].s.length>0) {
+            g.players = TEAMS_DB[g.myId].s.map(str => {
+                let p = str.split('|');
+                return createPlayer(p[0], p[1], parseInt(p[2]), parseInt(p[3]));
+            });
+        } else {
+            g.players = createGenericSquad(TEAMS_DB[g.myId].p);
+        }
+
+        genFixtures();
+        genMarket();
+        initCup();
+        addNews("Kulübün başına geçtiniz. Hedef hem lig hem Avrupa!", "YÖNETİM");
+
+        saveGame();
+        document.getElementById('startScreen').style.display='none';
+        updateUI();
+    }
+
+    function initCup() {
+        let opponents = [];
+        let pool = [...EURO_TEAMS];
+        for(let i=0; i<3; i++) {
+            let rnd = Math.floor(Math.random()*pool.length);
+            opponents.push(pool[rnd]);
+            pool.splice(rnd, 1);
+        }
+        g.cup.active = true;
+        g.cup.round = 'group';
+        g.cup.group = [
+            {id:g.myId, n:TEAMS_DB[g.myId].n, p:0, played:0, gf:0, ga:0},
+            ...opponents.map(t=>({id:t.id, n:t.n, p:0, played:0, gf:0, ga:0}))
+        ];
+        addNews(`Şampiyonlar Kupası Grubumuz: ${opponents.map(t=>t.n).join(', ')}`, "UEFA");
+    }
+
+    /* --- PLAYER GENERATOR --- */
+    function createPlayer(name, pos, age, rate) {
+        let pot = rate;
+        if(age < 23) pot += Math.floor(Math.random()*10) + 3; 
+        else if(age < 28) pot += Math.floor(Math.random()*3);
+        let wage = Math.floor(rate * 0.05 * 10) / 10;
+        return {
+            id: Math.random().toString(36).substr(2,9),
+            n: name, p: pos, age: age, r: rate, pot: pot,
+            cond: 100, wage: wage, goals: 0, inj: 0, form: 70, in11: true
+        };
+    }
+
+    function createGenericSquad(pow) {
+        let roles=["GK","DEF","DEF","DEF","DEF","MID","MID","MID","MID","FWD","FWD","GK","DEF","MID","FWD"];
+        return roles.map((r,i) => {
+            let age = 18 + Math.floor(Math.random()*18);
+            let pr = pow-8 + Math.floor(Math.random()*12);
+            return createPlayer(`Oyuncu ${i+1}`, r, age, pr);
+        });
+    }
+
+    /* --- MATCH ENGINE --- */
+    function startMatch() {
+        let isCupMatch = g.week % 4 === 0 && g.cup.active && g.cup.group[0].played < 6;
+        let oppId, oppName, oppPow, isHome;
+
+        if(isCupMatch) {
+            let matchIdx = g.cup.group[0].played;
+            let oppIdx = (matchIdx % 3) + 1;
+            let oppObj = g.cup.group[oppIdx];
+            let euroT = EURO_TEAMS.find(t=>t.id===oppObj.id);
+            oppPow = euroT ? euroT.p : 90;
+            oppName = oppObj.n;
+            isHome = matchIdx >= 3;
+        } else {
+            let fix = g.fixtures.flat().find(m=> (m.h===g.myId || m.a===g.myId) && !m.played);
+            if(!fix) { alert("Sezon bitti veya fikstür hatası."); return; }
+            oppId = fix.h===g.myId ? fix.a : fix.h;
+            oppPow = TEAMS_DB[oppId].p;
+            oppName = TEAMS_DB[oppId].n;
+            isHome = fix.h === g.myId;
+        }
+
+        let fitPlayers = g.players.filter(p => p.inj===0);
+        if(fitPlayers.length < 11) { alert("Sahaya çıkacak 11 oyuncun yok!"); return; }
+        fitPlayers.sort((a,b)=>b.r - a.r);
+        
+        ms = {
+            min: 0, sH: 0, sA: 0, 
+            ballX: 50, ballY: 50,
+            possession: 'home', 
+            isHome: isHome, isCup: isCupMatch,
+            myTeam: fitPlayers.slice(0,11).map(p=>({...p})),
+            bench: fitPlayers.slice(11,16).map(p=>({...p})),
+            oppPow: oppPow, oppName: oppName,
+            momentum: 0
+        };
+
+        document.getElementById('matchModal').style.display='flex';
+        document.getElementById('endMatchBtn').style.display='none';
+        document.getElementById('matchFeed').innerHTML='';
+        document.getElementById('mHomeName').innerText = isHome ? TEAMS_DB[g.myId].n : oppName;
+        document.getElementById('mAwayName').innerText = isHome ? oppName : TEAMS_DB[g.myId].n;
+        document.getElementById('sH').innerText = 0; document.getElementById('sA').innerText = 0;
+        document.getElementById('matchTypeDisplay').innerText = isCupMatch ? "🏆 ŞAMPİYONLAR KUPASI" : "SÜPER LİG";
+        
+        updateBenchUI();
+        updateBallVisual();
+        setAttackSide('center'); 
+        
+        matchInt = setInterval(matchLoop, 150);
+    }
+
+    function matchLoop() {
+        ms.min++;
+        document.getElementById('mTime').innerText = ms.min + "'";
+
+        let dx = 0, dy = 0;
+        let speed = 4 + Math.random()*4;
+
+        if (ms.possession === 'home') {
+            dy = -speed; 
+            if(ms.isHome) {
+                if(g.tactic.side === 'left') dx = (ms.ballX > 15) ? -3 : 0;
+                else if(g.tactic.side === 'right') dx = (ms.ballX < 85) ? 3 : 0;
+                else dx = (ms.ballX < 45) ? 2 : (ms.ballX > 55 ? -2 : (Math.random()*4-2));
+            } else { dx = Math.random()*8 - 4; }
+        } else {
+            dy = speed; 
+            if(!ms.isHome) {
+                if(g.tactic.side === 'left') dx = (ms.ballX > 15) ? -3 : 0; 
+                else if(g.tactic.side === 'right') dx = (ms.ballX < 85) ? 3 : 0;
+                else dx = Math.random()*4 - 2;
+            } else { dx = Math.random()*8 - 4; }
+        }
+
+        ms.ballX = Math.max(5, Math.min(95, ms.ballX + dx));
+        ms.ballY = Math.max(2, Math.min(98, ms.ballY + dy));
+
+        if(ms.ballY > 30 && ms.ballY < 70) {
+            if(Math.random() < 0.12) {
+                ms.possession = (ms.possession === 'home') ? 'away' : 'home';
+            }
+        }
+
+        if(ms.ballY < 12) { 
+            if(ms.possession === 'home') attemptGoal('home');
+            else ms.possession = 'home'; 
+        } 
+        else if(ms.ballY > 88) { 
+            if(ms.possession === 'away') attemptGoal('away');
+            else ms.possession = 'away';
+        }
+
+        updateBallVisual();
+        if(ms.min >= 90) endMatch();
+    }
+
+    function attemptGoal(attackingSide) {
+        let isMeAttacking = (attackingSide === 'home' && ms.isHome) || (attackingSide === 'away' && !ms.isHome);
+        let attRating = isMeAttacking ? (ms.myTeam[0].r + 10) : ms.oppPow;
+        let defRating = isMeAttacking ? ms.oppPow : (ms.myTeam[0].r + 5);
+        let wingBonus = (ms.ballX < 25 || ms.ballX > 75) ? 5 : 0;
+        let roll = Math.random() * 100 + (attRating - defRating) + wingBonus;
+
+        if (roll > 92) {
+            if(roll > 98) { checkVAR(attackingSide, wingBonus > 0); } 
+            else { scoreGoal(attackingSide, wingBonus > 0); }
+        } else {
+            let keeper = isMeAttacking ? "Rakip Kaleci" : ms.myTeam.find(p=>p.p==='GK').n;
+            feed(`${keeper} kurtardı!`, false);
+            ms.possession = (attackingSide==='home') ? 'away' : 'home';
+            ms.ballY = (attackingSide==='home') ? 20 : 80;
+            ms.ballX = 50;
+        }
+    }
+
+    function checkVAR(side, isWing) {
+        clearInterval(matchInt);
+        document.getElementById('varOverlay').style.display='flex';
+        document.getElementById('varStatusText').innerText="POZİSYON İNCELENİYOR...";
+        document.getElementById('varStatusText').style.color="var(--warning)";
+        
+        setTimeout(() => {
+            let decision = Math.random() > 0.3; 
+            if(decision) {
+                document.getElementById('varStatusText').innerText="KARAR: GOL ✅";
+                document.getElementById('varStatusText').style.color="var(--success)";
+                setTimeout(() => {
+                    document.getElementById('varOverlay').style.display='none';
+                    scoreGoal(side, isWing);
+                    matchInt = setInterval(matchLoop, 150);
+                }, 1500);
+            } else {
+                document.getElementById('varStatusText').innerText="KARAR: OFSAYT ❌";
+                document.getElementById('varStatusText').style.color="var(--accent)";
+                setTimeout(() => {
+                    document.getElementById('varOverlay').style.display='none';
+                    feed("❌ VAR Kararı: Gol İptal.", true);
+                    ms.ballX=50; ms.ballY=50; 
+                    matchInt = setInterval(matchLoop, 150);
+                }, 1500);
+            }
+        }, 2000);
+    }
+
+    function scoreGoal(side, isWing) {
+        let scorerName = "";
+        let goalType = isWing ? "Kafa Vuruşu" : (Math.random()>0.5?"Sert Şut":"Plase");
+
+        if (side === 'home') {
+            ms.sH++;
+            scorerName = ms.isHome ? getRandomScorer() : ms.oppName + " Forveti";
+        } else {
+            ms.sA++;
+            scorerName = ms.isHome ? ms.oppName + " Forveti" : getRandomScorer();
+        }
+
+        updateScoreBoard();
+        feed(`⚽ GOOOL! ${scorerName} (${goalType})`, true);
+        showGoalAnim(scorerName);
+
+        ms.ballX = 50; ms.ballY = 50; 
+        ms.possession = (side==='home') ? 'away' : 'home';
+    }
+
+    function showGoalAnim(name) {
+        let ov = document.getElementById('goalOverlay');
+        document.getElementById('goalScorerName').innerText = name;
+        ov.style.display = 'flex';
+        setTimeout(() => { ov.style.display = 'none'; }, 2000);
+    }
+
+    function updateBallVisual() {
+        let b = document.getElementById('ballWrapper');
+        b.style.left = ms.ballX + '%';
+        b.style.top = ms.ballY + '%';
+        let owner = "";
+        if(ms.possession === 'home') owner = ms.isHome ? "Bizim Takım" : ms.oppName;
+        else owner = ms.isHome ? ms.oppName : "Bizim Takım";
+        if(ms.ballY < 20 || ms.ballY > 80) owner = "Gol Pozisyonu!";
+        document.getElementById('ballOwner').innerText = owner;
+    }
+
+    function getRandomScorer() {
+        let candidates = ms.myTeam.filter(p=>p.p==='FWD' || p.p==='MID');
+        let p = candidates[Math.floor(Math.random()*candidates.length)] || ms.myTeam[0];
+        p.goals++;
+        return p.n;
+    }
+
+    function setAttackSide(side) {
+        g.tactic.side = side;
+        ['atkLeft','atkCenter','atkRight'].forEach(id=>document.getElementById(id).classList.remove('active'));
+        ['arrowL','arrowC','arrowR'].forEach(id=>document.getElementById(id).style.display='none');
+        if(side==='left') { document.getElementById('atkLeft').classList.add('active'); document.getElementById('arrowL').style.display='block'; }
+        if(side==='center') { document.getElementById('atkCenter').classList.add('active'); document.getElementById('arrowC').style.display='block'; }
+        if(side==='right') { document.getElementById('atkRight').classList.add('active'); document.getElementById('arrowR').style.display='block'; }
+    }
+
+    function updateScoreBoard() {
+        document.getElementById('sH').innerText = ms.sH;
+        document.getElementById('sA').innerText = ms.sA;
+    }
+
+    function feed(msg, imp) {
+        let div = document.createElement('div');
+        div.className = 'feed-item ' + (imp ? 'feed-goal' : '');
+        div.innerHTML = `<span style="opacity:0.6; font-size:0.7rem;">${ms.min}'</span> ${msg}`;
+        document.getElementById('matchFeed').prepend(div);
+    }
+
+    function subPlayer(idx) {
+        if(ms.min>=90) return;
+        let benchP = ms.bench[idx];
+        let worstP = ms.myTeam.reduce((prev, curr) => (prev.cond < curr.cond) ? prev : curr);
+        let wIdx = ms.myTeam.indexOf(worstP);
+        ms.myTeam[wIdx] = benchP;
+        ms.bench.splice(idx,1);
+        feed(`🔁 ${worstP.n} çıktı, ${benchP.n} girdi.`, false);
+        updateBenchUI();
+    }
+
+    function updateBenchUI() {
+        document.getElementById('benchList').innerHTML = ms.bench.map((p,i)=>`
+            <button class="btn btn-sm btn-outline" style="min-width:80px; font-size:0.65rem;" onclick="subPlayer(${i})">
+                ${p.n.split(' ')[0]} <br> <span style="color:var(--gold)">${p.r}</span>
+            </button>`).join('');
+    }
+
+    function endMatch() {
+        clearInterval(matchInt);
+        document.getElementById('endMatchBtn').style.display='block';
+        // Auto Scroll to Bottom just in case
+        /* This is redundant now that we use position:fixed, 
+           but good for UX if user wants to see the feed. 
+        */
+        ms.myTeam.forEach(p => {
+            p.cond -= 10;
+            if(p.age < 23 && Math.random() < 0.2) { p.r++; feed(`⭐ ${p.n} gelişti!`, false); }
+        });
+    }
+
+    function finishMatch() {
+        document.getElementById('matchModal').style.display='none';
+        if(ms.isCup) {
+            let myG = ms.isHome ? ms.sH : ms.sA;
+            let opG = ms.isHome ? ms.sA : ms.sH;
+            updateCupGroup(g.myId, myG, opG);
+            updateCupGroup(999, Math.floor(Math.random()*3), Math.floor(Math.random()*3)); 
+            if(ms.isHome) g.money += (g.facilities.stad * 2); 
+        } else {
+            let fix = g.fixtures.flat().find(m=>(m.h===g.myId||m.a===g.myId) && !m.played);
+            if(fix) {
+                fix.played = true;
+                processLeagueMatch(fix.h, fix.a, ms.sH, ms.sA);
+            }
+            if(ms.isHome) g.money += (g.facilities.stad * 1.2);
+            
+            let pending = g.fixtures.flat().filter(m=>!m.played && m.h!==g.myId && m.a!==g.myId).slice(0, 5);
+            pending.forEach(m => {
+                m.played = true;
+                let hp = TEAMS_DB[m.h].p, ap = TEAMS_DB[m.a].p;
+                let sH = Math.floor(Math.random()*3), sA = Math.floor(Math.random()*3);
+                if(hp > ap+5) sH++; else if(ap > hp+5) sA++;
+                processLeagueMatch(m.h, m.a, sH, sA);
+            });
+        }
+        endWeek();
+    }
+
+    function updateCupGroup(tid, gf, ga) {
+        let t = g.cup.group.find(x=>x.id===tid);
+        if(t) { t.played++; t.gf+=gf; t.ga+=ga; if(gf>ga) t.p+=3; else if(gf===ga) t.p+=1; }
+    }
+    function processLeagueMatch(h, a, sh, sa) {
+        let th = g.league.find(t=>t.id===h); let ta = g.league.find(t=>t.id===a);
+        if(th && ta) {
+            th.played++; ta.played++; th.gf+=sh; th.ga+=sa; th.av+=(sh-sa); ta.gf+=sa; ta.ga+=sh; ta.av+=(sa-sh);
+            if(sh>sa) th.p+=3; else if(sh===sa) { th.p++; ta.p++; } else ta.p+=3;
+        }
+    }
+    function endWeek() {
+        g.week++; g.money -= (g.players.reduce((a,b)=>a+b.wage,0)/40);
+        g.players.forEach(p => { if(p.inj>0) p.inj--; else p.cond = Math.min(100, p.cond+15); });
+        saveGame(); updateUI();
+    }
+
+    /* --- UI UPDATE --- */
+    function updateUI() {
+        document.getElementById('weekDisp').innerText = g.week;
+        document.getElementById('moneyDisp').innerText = g.money.toFixed(1);
+
+        let isCupNext = g.week % 4 === 0 && g.cup.active && g.cup.group[0].played < 6;
+        let badge = document.getElementById('matchTypeBadge');
+
+        if(isCupNext) {
+            badge.innerText = "ŞAMPİYONLAR KUPASI"; badge.style.background = "var(--euro-blue)";
+            let idx = (g.cup.group[0].played % 3) + 1;
+            let opp = g.cup.group[idx] || g.cup.group[1];
+            document.getElementById('nmOpp').innerText = opp.n;
+            document.getElementById('nmStad').innerText = g.cup.group[0].played >= 3 ? "EV SAHİBİ" : "DEPLASMAN";
+        } else {
+            badge.innerText = "SÜPER LİG"; badge.style.background = "#333";
+            let fix = g.fixtures.flat().find(m=>(m.h===g.myId||m.a===g.myId) && !m.played);
+            if(fix) {
+                let oid = fix.h===g.myId ? fix.a : fix.h;
+                document.getElementById('nmOpp').innerText = TEAMS_DB[oid].n;
+                document.getElementById('nmStad').innerText = fix.h===g.myId ? "EV SAHİBİ" : "DEPLASMAN";
+            } else { document.getElementById('nmOpp').innerText = "SEZON SONU"; }
+        }
+        
+        document.getElementById('newsFeed').innerHTML = g.news.map(n=>`<div style="margin-bottom:5px; border-bottom:1px solid rgba(255,255,255,0.1); font-size:0.75rem;"><b>${n.src}:</b> ${n.txt}</div>`).join('');
+        updateSquadList();
+
+        let sorted = [...g.league].sort((a,b)=>b.p-a.p || b.av-a.av);
+        document.getElementById('fullTable').innerHTML = sorted.map((t,i)=>`<tr style="${t.id===g.myId?'background:rgba(59,130,246,0.1)':''}"><td>${i+1}</td><td style="text-align:left">${t.n}</td><td>${t.played}</td><td>${t.av}</td><td style="font-weight:bold; color:#fff;">${t.p}</td></tr>`).join('');
+        document.getElementById('miniLeagueTable').innerHTML = sorted.slice(0,4).map((t,i)=>`<tr><td>${i+1}</td><td style="text-align:left">${t.n}</td><td>${t.p}</td><td>${t.av}</td></tr>`).join('');
+
+        if(g.cup.active) {
+            let gSort = [...g.cup.group].sort((a,b)=>b.p-a.p);
+            document.getElementById('euroTable').innerHTML = gSort.map(t=>`<tr><td style="text-align:left; padding:8px;">${t.n}</td><td>${t.played}</td><td style="font-weight:bold; color:var(--gold)">${t.p}</td></tr>`).join('');
+            document.getElementById('euroStatus').innerText = "Grup Aşaması - İlk 2 Tur Atlar";
+        }
+
+        document.getElementById('lvlStad').innerText = g.facilities.stad;
+        document.getElementById('costStad').innerText = g.facilities.stad * 10;
+        document.getElementById('lvlTrain').innerText = g.facilities.train;
+        document.getElementById('costTrain').innerText = g.facilities.train * 5;
+
+        document.getElementById('marketList').innerHTML = g.market.map((p,i)=>`
+            <div class="player-row">
+                <div class="player-info">
+                    <div class="p-name">${p.n} <span class="stat-badge">${p.p}</span></div>
+                    <div class="p-meta">Yaş: ${p.age} | Güç: ${p.r}</div>
+                </div>
+                <button class="btn btn-sm btn-success" onclick="buyPlayer(${i})">$${Math.floor(p.r*1.5)}M</button>
+            </div>`).join('');
+    }
+
+    function updateSquadList() {
+        g.players.sort((a,b)=>b.r-a.r);
+        document.getElementById('squadList').innerHTML = g.players.map(p => `
+            <div class="player-row">
+                <div class="player-info">
+                    <div class="p-name">${p.n} <span class="stat-badge" style="background:${getPosColor(p.p)}">${p.p}</span> ${p.inj>0?'🩹':''}</div>
+                    <div class="p-meta">Güç: <b style="color:#fff">${p.r}</b> | Form: ${Math.floor(p.form)}%</div>
+                    <div class="cond-bar"><div class="cond-fill" style="width:${p.cond}%; background:${p.cond>80?'#10b981':'#ef4444'}"></div></div>
+                </div>
+                <div>
+                     <div style="font-size:0.75rem; color:var(--gold); text-align:right;">$${Math.floor(p.r*1.5)}M</div>
+                     <button class="btn btn-danger" style="padding:2px 6px; font-size:0.65rem;" onclick="sellPlayer('${p.id}')">SAT</button>
+                </div>
+            </div>`).join('');
+        ['442','433','352'].forEach(f => document.getElementById('f'+f).classList.remove('active'));
+        document.getElementById('f'+g.formation.replace(/-/g,'')).classList.add('active');
+    }
+
+    /* --- HELPERS --- */
+    function genMarket() {
+        g.market = [];
+        let stars = ["Mbappe", "Haaland", "Vinicius", "Bellingham", "Rodri", "Saka", "Musiala", "Wirtz", "Kane"];
+        for(let i=0; i<4; i++) g.market.push(createPlayer(stars[Math.floor(Math.random()*stars.length)], "FWD", 20+Math.floor(Math.random()*8), 88+Math.floor(Math.random()*8)));
+        for(let i=0; i<3; i++) g.market.push(createPlayer("Yetenek "+(i+1), "MID", 19, 76));
+    }
+    function buyPlayer(idx) { let p = g.market[idx]; let cost = Math.floor(p.r*1.5); if(g.money>=cost) { g.money-=cost; g.players.push(p); g.market.splice(idx,1); updateUI(); } else alert("Yetersiz Bakiye!"); }
+    function sellPlayer(id) { let p = g.players.find(x=>x.id===id); if(confirm(`Satmak istiyor musun?`)) { g.money+=Math.floor(p.r*1.2); g.players=g.players.filter(x=>x.id!==id); updateUI(); } }
+    function refreshMarket() { if(g.money>=0.5) { g.money-=0.5; genMarket(); updateUI(); } }
+    function upgradeFac(type) { let cost = type==='stadium' ? g.facilities.stad*10 : g.facilities.train*5; if(g.money>=cost) { g.money-=cost; if(type==='stadium') g.facilities.stad++; else g.facilities.train++; updateUI(); } }
+    function setFormation(f) { g.formation = f; updateUI(); }
+    function getPosColor(p) { return p==='GK'?'#eab308':(p==='DEF'?'#3b82f6':(p==='MID'?'#10b981':'#ef4444')); }
+    function genFixtures() {
+        let tIds = TEAMS_DB.map(t=>t.id); g.fixtures = [];
+        let r = (tIds.length-1)*2; let mpr = tIds.length/2;
+        for(let i=0; i<r; i++) {
+            let round=[];
+            for(let j=0; j<mpr; j++) {
+                let h=tIds[j], a=tIds[tIds.length-1-j];
+                if(i%2===1) { let t=h; h=a; a=t; }
+                if(i>=tIds.length-1) { let t=h; h=a; a=t; }
+                round.push({h,a,played:false});
+            }
+            g.fixtures.push(round); tIds.splice(1,0,tIds.pop());
+        }
+    }
+    function addNews(txt,src) { g.news.unshift({txt,src}); if(g.news.length>10) g.news.pop(); }
+    function saveGame() { localStorage.setItem('fmLegend20Fixed', JSON.stringify(g)); }
+    function loadGame() { g = JSON.parse(localStorage.getItem('fmLegend20Fixed')); document.getElementById('startScreen').style.display='none'; updateUI(); }
+    function resetData() { localStorage.removeItem('fmLegend20Fixed'); location.reload(); }
+    function nav(p) { document.querySelectorAll('.page').forEach(x=>x.classList.remove('active')); document.getElementById(p).classList.add('active'); document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active')); event.currentTarget.classList.add('active'); }
+</script>
+</body>
+</html>
